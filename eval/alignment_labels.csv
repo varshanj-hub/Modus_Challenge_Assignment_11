@@ -1,0 +1,51 @@
+edge_id,pcf_activity,onet_task,confidence,similarity,token_overlap,verified,correct
+2966,Analyze IT customer requirements,"Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.",0.562,0.5202234077320461,0.08695652173913043,true,y
+2969,Develop and maintain improvement processes,"Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.",0.57,0.5599152708104101,0.0,true,y
+2973,Establish IT service management strategy and goals,"Define and analyze objectives, scope, issues, or organizational impact of information systems.",0.575,0.5557441380176472,0.03125,true,y
+2975,Determine IT performance measures,Determine system performance standards.,0.61,0.5661098023587593,0.14285714285714285,true,y
+2976,Monitor and analyze overall IT performance,"Monitor and analyze network performance and reports on data input or output to detect problems, identify inefficient use of computer...",0.589,0.5561347769538995,0.08823529411764706,true,y
+2979,Analyze emerging technology concepts,"Evaluate current or emerging technologies to consider factors such as cost, portability, compatibility, or usability.",0.565,0.5224212848418589,0.09090909090909091,true,y
+2981,Understand business unit risk tolerance,Perform risk assessments to develop response strategies.,0.509,0.46405163621595436,0.045454545454545456,true,n
+2982,Establish IT risk tolerance,Perform risk assessments to develop response strategies.,0.555,0.5257230057019591,0.041666666666666664,true,n
+2983,Establish risk ownership,Perform risk assessments to develop response strategies.,0.596,0.5763238829987268,0.05555555555555555,true,n
+2984,Identify systems to support compliance,"Identify program deviance from standards, and suggest modifications to ensure compliance.",0.644,0.6292942762374878,0.08695652173913043,true,y
+2986,Evaluate IT-related risks resiliency,Perform risk assessments to develop response strategies.,0.647,0.6258269994465158,0.1111111111111111,true,y
+2988,Prioritize IT risks,Perform risk assessments to develop response strategies.,0.513,0.48374778226044735,0.0,true,n
+2991,Conduct IT risk and threat assessments,Perform risk assessments to develop response strategies.,0.657,0.636640413207963,0.11764705882352941,true,y
+2992,"Identify, supervise and monitor IT risk mitigation measures","Develop or recommend network security measures, such as firewalls, network security audits, or automated security probes.",0.594,0.5790029073950163,0.038461538461538464,true,n
+2994,"Define IT data security and privacy policies, standards, and procedures","Plan, coordinate, and implement network security measures to protect data, software, and hardware.",0.608,0.5731648119491604,0.1111111111111111,true,n
+3000,Manage IT user directory,"Manage backup, security and user help systems.",0.613,0.5759824767123187,0.125,true,n
+3004,"Establish data, information, and analytic objectives","Define and analyze objectives, scope, issues, or organizational impact of information systems.",0.588,0.5616498924285119,0.06896551724137931,true,y
+3008,Maintain and evolve enterprise data and information architecture,"Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.",0.611,0.6009496033474687,0.041666666666666664,true,y
+3013,Establish service component criteria,"Investigate system component suitability for specified purposes, and make recommendations regarding component use.",0.652,0.6493050069031127,0.058823529411764705,true,y
+3015,Establish development standards exception governance,Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.,0.663,0.6689447160462064,0.045454545454545456,true,n
+3016,Determine IT component integration requirements,"Identify system data, hardware, or software components required to meet user needs.",0.689,0.6685345768928528,0.15,true,y
+3017,Identify opportunities for IT component reuse,"Investigate system component suitability for specified purposes, and make recommendations regarding component use.",0.632,0.626924559244566,0.045454545454545456,true,y
+3019,Assess IT service/solution architecture conformance,"Verify stability, interoperability, portability, security, or scalability of system architecture.",0.573,0.5448418259620667,0.058823529411764705,true,y
+3020,Assess and validate IT service/solution requirements,"Consult with users, management, vendors, and technicians to assess computing needs and system requirements.",0.658,0.6109955310821533,0.2,true,y
+3024,Modify service/solution design,Expand or modify system to serve new purposes or improve work flow.,0.589,0.5503222942352295,0.10526315789473684,true,y
+3033,Confirm change/release compliance,"Identify program deviance from standards, and suggest modifications to ensure compliance.",0.516,0.44597411155700684,0.125,true,y
+3036,Confirm hardware/software operational status,Enter commands and observe system functioning to verify correct operations and detect errors.,0.622,0.6290627717971802,0.0,true,y
+3040,Monitor and record rollout issues,Monitor bug resolution efforts and track successes.,0.598,0.5607521795778178,0.1111111111111111,true,y
+3043,Provide service support tools and technology,Provide users with technical support for computer problems.,0.609,0.5728793144226074,0.11538461538461539,true,n
+3046,Determine specific problem support procedures,Investigate customer problems referred by technical support.,0.668,0.6465809766553714,0.13333333333333333,true,n
+3048,Plan IT infrastructure change,Develop plans or budgets for network equipment replacement.,0.577,0.5486200720894303,0.0625,true,y
+3050,"Determine required support resource levels, responsibilities, and capabilities","Identify project needs such as resources, staff, or finances by reviewing project objectives and schedules.",0.632,0.6311919909005181,0.03571428571428571,true,y
+3055,Produce and distribute output media,Produce and distribute project documents.,0.557,0.5003793537842851,0.125,true,y
+3920,Perform infrastructure component maintenance,Perform routine maintenance or standard repairs to networking components or equipment.,0.676,0.6460921782768877,0.16666666666666666,true,y
+3923,Execute IT continuity and recovery action,Perform data backups and disaster recovery operations.,0.615,0.5959264636039734,0.07407407407407407,true,y
+3934,Discuss resolution with internal parties,"Meet with department heads, managers, supervisors, vendors, and others, to solicit cooperation and resolve problems.",0.644,0.6172865261264737,0.125,true,y
+3939,Develop and approve capital expenditure plans and budgets,"Develop or approve project plans, schedules, or budgets.",0.692,0.6518555076036171,0.21052631578947367,true,y
+3942,Monitor and track capital projects and budget spending,Monitor or track project milestones and deliverables.,0.707,0.690269190653016,0.15789473684210525,true,n
+3950,Assign roles and responsibility for internal controls,"Assign duties, responsibilities, and spans of authority to project personnel.",0.592,0.5539851949806572,0.10526315789473684,true,y
+3953,Scope processes,"Define and analyze objectives, scope, issues, or organizational impact of information systems.",0.585,0.5411520873813587,0.11538461538461539,true,y
+3957,Identify and select improvement opportunities,"Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.",0.637,0.6234148926560551,0.07692307692307693,true,y
+3960,Manage program stakeholders and partners,Communicate with key stakeholders to determine project requirements and objectives.,0.614,0.5944616794586224,0.07142857142857142,true,y
+3962,Review and report program performance,"Review financial statements, sales or activity reports, or other performance data to measure productivity or goal achievement or to...",0.669,0.6513841359982421,0.12195121951219512,true,y
+3964,Identify project requirements and objectives,Communicate with key stakeholders to determine project requirements and objectives.,0.696,0.6843630043811206,0.13043478260869565,true,y
+3966,Develop project measures and indicators,"Identify project needs such as resources, staff, or finances by reviewing project objectives and schedules.",0.652,0.6330737531649326,0.10714285714285714,true,n
+3967,Develop project plans,"Develop or update project plans including information such as objectives, technologies, schedules, funding, and staffing.",0.743,0.7547615991461757,0.10714285714285714,true,y
+3970,Identify specific IT requirements,"Determine specific network hardware or software requirements, such as platforms, interfaces, bandwidths, or routine schemas.",0.662,0.6509625523708741,0.09375,true,y
+3978,Adjust project plan as needed,"Develop or update project plans including information such as objectives, technologies, schedules, funding, and staffing.",0.693,0.6878571696366579,0.10714285714285714,true,y
+3982,Finalize quality plan,"Submit project deliverables, ensuring adherence to quality standards.",0.562,0.5404601097106934,0.02702702702702703,true,n
+3984,Define the quality strategy,"Develop or specify standards, methods, or procedures to determine product quality or release readiness.",0.581,0.5546389487600963,0.06060606060606061,true,y

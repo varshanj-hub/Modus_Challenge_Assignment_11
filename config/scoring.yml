@@ -1,0 +1,62 @@
+# Weights and thresholds for pxrs.scoring. Nothing here is hardcoded in Python.
+# See SCORING.md for the formulas these parameterise.
+
+automation_potential:
+  weight_prior: 0.45
+  weight_llm: 0.55
+  llm_signal_map:
+    low: 0.2
+    medium: 0.5
+    high: 0.8
+  importance_scale_range: 4.0   # O*NET IM scale is 1-5
+  enduring_skills:
+    - Social Perceptiveness
+    - Negotiation
+    - Persuasion
+    - Service Orientation
+    - Complex Problem Solving
+    - Judgment and Decision Making
+    - Systems Evaluation
+  routine_skills:
+    - Reading Comprehension
+    - Active Listening
+    - Writing
+    - Mathematics
+    - Monitoring
+    - Quality Control Analysis
+    - Operations Monitoring
+
+cascade:
+  decay: 0.6
+  max_depth: 4
+  type_weights:
+    role: 1.0
+    skill: 0.6
+    process: 0.8
+    activity: 0.5
+    future_skill: 0.4
+
+alignment:
+  # Was 0.75/0.55, tuned for a similarity scale all-MiniLM-L6-v2 never
+  # produces on this corpus - that combination rejected every single
+  # candidate (see VERIFICATION_REPORT.md). Re-measured against 50
+  # hand-labelled pairs: structural signal alone (embedding similarity +
+  # token overlap) is not reliably precise at any confidence band observed
+  # (9%-50% depending on band), so accept is set out of reach (score maxes
+  # at 1.0) and every candidate above reject goes through LLM verification.
+  accept_threshold: 1.01
+  reject_threshold: 0.32
+  top_k: 8
+  # A second-round blind precision check (74%) found the dominant error
+  # pattern: 4 of 5 wrong pairs pointed at the same O*NET task ("Perform
+  # risk assessments to develop response strategies") - a generic sentence
+  # over-attracting several distinct PCF governance activities, and the LLM
+  # verifier accepted the wrong ones too, so this isn't fixable by trusting
+  # the model more. The real in-degree distribution has three clear
+  # outliers (12, 11, 9 aligned activities) then a clean drop to a cluster
+  # at 4 and below - 5 permits genuine one-to-many matches while cutting
+  # off the pathological ones. See VERIFICATION_REPORT.md.
+  max_activities_per_target: 5
+
+defaults:
+  task_importance: 1.0

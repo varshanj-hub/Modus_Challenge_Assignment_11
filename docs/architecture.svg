@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 560" width="760" height="560" font-family="Helvetica,Arial,sans-serif">
+<rect width="760" height="560" fill="#ffffff"/>
+<text x="380" y="34" text-anchor="middle" font-size="17" font-weight="600" fill="#26215C">Process × Role × Skill Intelligence Graph — architecture</text>
+<text x="380" y="54" text-anchor="middle" font-size="12" fill="#5F5E5A">LLM runs at ingestion only. Query path is deterministic SQL.</text>
+
+<rect x="80" y="76" width="600" height="60" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="100" y="101" font-size="13" font-weight="600" fill="#2C2C2A">USER INTERFACE</text>
+<text x="100" y="120" font-size="11" fill="#5F5E5A">Streamlit · interactive graph (agraph) · explain panel · live pipeline · review queue</text>
+
+<rect x="80" y="158" width="600" height="60" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="100" y="183" font-size="13" font-weight="600" fill="#042C53">APPLICATION / API LAYER</text>
+<text x="100" y="202" font-size="11" fill="#185FA5">FastAPI · 16 routes · OpenAPI at /docs · ingestion pipeline stages · job tracking</text>
+
+<rect x="80" y="240" width="600" height="76" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="100" y="265" font-size="13" font-weight="600" fill="#26215C">AI INTELLIGENCE LAYER</text>
+<text x="100" y="284" font-size="11" fill="#534AB7">Query planning · schema-validated extraction · embedding resolution · LLM verification</text>
+<text x="100" y="302" font-size="11" fill="#534AB7">Guardrails: injection scanning · enum-bounded output · grounding checks · quarantine</text>
+
+<rect x="80" y="338" width="600" height="76" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="100" y="363" font-size="13" font-weight="600" fill="#04342C">DATA &amp; KNOWLEDGE LAYER</text>
+<text x="100" y="382" font-size="11" fill="#0F6E56">PostgreSQL 16 + pgvector · typed node/edge graph · sources · evidence · scores+inputs</text>
+<text x="100" y="400" font-size="11" fill="#0F6E56">Recursive CTE traversal · provenance: anchor | derived | user_submitted</text>
+
+<rect x="80" y="436" width="600" height="76" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
+<text x="100" y="461" font-size="13" font-weight="600" fill="#412402">EXTERNAL RESEARCH / DATA</text>
+<text x="100" y="480" font-size="11" fill="#854F0B">APQC PCF 8.0 (royalty-free, attribution) · O*NET 30.3 (CC BY 4.0, USDOL/ETA)</text>
+<text x="100" y="498" font-size="11" fill="#854F0B">Wikipedia REST · DuckDuckGo · every retrieval stored with URL and timestamp</text>
+
+<g stroke="#888780" stroke-width="1.2">
+<line x1="380" y1="136" x2="380" y2="156"/><line x1="380" y1="218" x2="380" y2="238"/>
+<line x1="380" y1="316" x2="380" y2="336"/><line x1="380" y1="414" x2="380" y2="434"/>
+</g>
+<g fill="#888780" font-size="14">
+<text x="386" y="151">↕</text><text x="386" y="233">↕</text><text x="386" y="331">↕</text><text x="386" y="429">↕</text>
+</g>
+
+<text x="700" y="540" text-anchor="end" font-size="10" fill="#888780">Modus Enterprise AI Build Challenge — Assignment 11</text>
+</svg>

@@ -1,0 +1,22 @@
+APQC PROCESS CLASSIFICATION FRAMEWORK - ATTRIBUTION
+
+This application incorporates the APQC Process Classification Framework (PCF)
+version 8.0, Cross Industry, as a derivative work.
+
+The PCF is licensed by APQC under a perpetual, worldwide, royalty-free licence
+permitting use, copying, publication, modification and the creation of
+derivative works, on condition that all copies and derivative works carry
+APQC's copyright notice.
+
+BEFORE SUBMISSION: open the PCF workbook's "Copyright and Attribution" sheet
+and paste the exact notice text below this line, replacing this paragraph.
+The notice as distributed by APQC is authoritative; this file must carry it
+verbatim rather than a paraphrase.
+
+--------------------------------------------------------------------------
+[PASTE THE APQC COPYRIGHT NOTICE HERE]
+--------------------------------------------------------------------------
+
+Source: https://www.apqc.org/process-frameworks
+Version used: 8.0 Cross Industry
+Categories used: 8 (Manage Information Technology), 9, 13
