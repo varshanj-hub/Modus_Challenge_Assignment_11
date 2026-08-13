@@ -26,16 +26,6 @@ automation_potential:
     - Quality Control Analysis
     - Operations Monitoring
 
-cascade:
-  decay: 0.6
-  max_depth: 4
-  type_weights:
-    role: 1.0
-    skill: 0.6
-    process: 0.8
-    activity: 0.5
-    future_skill: 0.4
-
 alignment:
   # Was 0.75/0.55, tuned for a similarity scale all-MiniLM-L6-v2 never
   # produces on this corpus - that combination rejected every single
@@ -45,7 +35,14 @@ alignment:
   # (9%-50% depending on band), so accept is set out of reach (score maxes
   # at 1.0) and every candidate above reject goes through LLM verification.
   accept_threshold: 1.01
-  reject_threshold: 0.32
+  # Anchored (&alignment_reject_threshold) so cascade.min_confidence below
+  # references this exact value instead of a second hardcoded copy - a
+  # duplicated 0.5 literal in graph/queries.py, api/routes.py, and the
+  # Streamlit slider default previously drifted from this 0.32, silently
+  # excluding legitimate aligns_with edges (0.475, 0.487) from cascade
+  # traversal and giving affected activities a false 0.000 severity. See
+  # VERIFICATION_REPORT.md.
+  reject_threshold: &alignment_reject_threshold 0.32
   top_k: 8
   # Built and tested (pxrs/pipeline/aligner.py, TestHubCap in
   # tests/test_aligner.py) after a blind sample found the dominant error
@@ -65,6 +62,20 @@ alignment:
   # below so the mechanism stays available and tested but does not act on
   # real data without further evidence it helps. See VERIFICATION_REPORT.md.
   max_activities_per_target: 9999
+
+cascade:
+  decay: 0.6
+  max_depth: 4
+  # Same value as alignment.reject_threshold, by reference: an edge the
+  # aligner considered good enough to keep should never be invisible to a
+  # traversal that reads the same graph.
+  min_confidence: *alignment_reject_threshold
+  type_weights:
+    role: 1.0
+    skill: 0.6
+    process: 0.8
+    activity: 0.5
+    future_skill: 0.4
 
 defaults:
   task_importance: 1.0

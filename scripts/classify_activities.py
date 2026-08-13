@@ -25,9 +25,16 @@ def main() -> int:
     with cursor() as cur:
         cur.execute(
             """
-            SELECT id, name, description FROM nodes
-            WHERE type = 'activity' AND NOT (attributes ? 'llm_automation')
-            ORDER BY id LIMIT %s
+            SELECT n.id, n.name, n.description
+            FROM nodes n
+            WHERE n.type = 'activity'
+              AND n.attributes->>'origin' = 'pcf'
+              AND NOT (n.attributes ? 'llm_automation')
+              AND EXISTS (
+                SELECT 1 FROM edges e
+                WHERE e.source_id = n.id AND e.rel = 'aligns_with'
+              )
+            ORDER BY n.id LIMIT %s
             """,
             (args.limit,),
         )

@@ -195,6 +195,7 @@ def compute_cascade_severity(max_activities: int | None = None) -> list[Score]:
     decay = float(cfg["decay"])
     weights = {k: float(v) for k, v in cfg["type_weights"].items()}
     depth = int(cfg["max_depth"])
+    min_confidence = float(cfg["min_confidence"])
 
     with cursor() as cur:
         cur.execute(
@@ -215,7 +216,8 @@ def compute_cascade_severity(max_activities: int | None = None) -> list[Score]:
     detail: dict[int, dict] = {}
     for activity_id in activity_ids:
         downstream = [(r["type"], int(r["depth"]))
-                      for r in cascade(activity_id, max_depth=depth)]
+                      for r in cascade(activity_id, max_depth=depth,
+                                       min_confidence=min_confidence)]
         value, inputs = metrics.cascade_severity(downstream, decay, weights)
         raw[activity_id] = value
         detail[activity_id] = inputs

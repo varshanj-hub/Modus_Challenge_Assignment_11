@@ -101,7 +101,9 @@ class IngestPipeline:
 
     def __init__(self, research=None, extractor=None, embedder=None,
                  node_repo=None, edge_repo=None, source_repo=None,
-                 quarantine_repo=None, audit_repo=None, threshold: float = 0.62):
+                 quarantine_repo=None, audit_repo=None,
+                 threshold: float | None = None,
+                 merge_threshold: float | None = None):
         from pxrs.db.repositories import (
             AuditRepository,
             EdgeRepository,
@@ -109,6 +111,22 @@ class IngestPipeline:
             QuarantineRepository,
             SourceRepository,
         )
+
+        # Both fall back to config/scope.yml's `resolution` section rather
+        # than a hardcoded literal here - a hardcoded 0.62 default sat next
+        # to Settings.resolution.confidence_threshold (itself correctly
+        # sourced from RESOLUTION_THRESHOLD/scope.yml) without ever reading
+        # it, and 0.92 was independently duplicated in two methods below.
+        # Same class of bug as the cascade min_confidence fix, found by the
+        # same grep. See VERIFICATION_REPORT.md.
+        if threshold is None or merge_threshold is None:
+            from pxrs.config import get_settings
+
+            resolution = get_settings().resolution
+            if threshold is None:
+                threshold = resolution.confidence_threshold
+            if merge_threshold is None:
+                merge_threshold = resolution.merge_threshold
 
         self._research = research
         self._extractor = extractor
@@ -119,6 +137,7 @@ class IngestPipeline:
         self._quarantine = quarantine_repo or QuarantineRepository()
         self._audit = audit_repo or AuditRepository()
         self._threshold = threshold
+        self._merge_threshold = merge_threshold
 
     # ------------------------------------------------------------- components
 
@@ -248,7 +267,7 @@ class IngestPipeline:
         vector = embedder.encode_one(f"{name}. {description or ''}")
         candidates = self._nodes.nearest(vector, node_type, limit=3)
 
-        if candidates and float(candidates[0]["similarity"]) >= 0.92:
+        if candidates and float(candidates[0]["similarity"]) >= self._merge_threshold:
             return candidates[0]["id"], True
 
         node_id = self._nodes.upsert(
@@ -359,7 +378,7 @@ class IngestPipeline:
         recognising the same real-world entity, not link confidence."""
         vector = embedder.encode_one(f"{name}. {description or ''}")
         candidates = self._nodes.nearest(vector, node_type, limit=1)
-        if candidates and float(candidates[0]["similarity"]) >= 0.92:
+        if candidates and float(candidates[0]["similarity"]) >= self._merge_threshold:
             return candidates[0]["id"], True
 
         node_id = self._nodes.upsert(

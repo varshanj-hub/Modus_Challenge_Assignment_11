@@ -39,6 +39,7 @@ class ResolutionSettings:
     confidence_threshold: float
     embedding_model: str
     top_k_candidates: int
+    merge_threshold: float
 
 
 @dataclass(frozen=True)
@@ -95,5 +96,6 @@ def get_settings(scope_path: str | None = None) -> Settings:
             ),
             embedding_model=embedding_model,
             top_k_candidates=int(resolution.get("top_k_candidates", 8)),
+            merge_threshold=float(resolution.get("merge_threshold", 0.92)),
         ),
     )

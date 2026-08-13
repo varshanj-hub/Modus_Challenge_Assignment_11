@@ -219,7 +219,8 @@ elif view == "Cascade impact":
     chosen = st.selectbox("Activity", activities,
                           format_func=lambda n: f"{n.name}  ·  #{n.id}")
     depth = st.slider("Maximum depth", 1, 5, 3)
-    threshold = st.slider("Minimum edge confidence", 0.0, 1.0, 0.5, 0.05)
+    threshold = st.slider("Minimum edge confidence", 0.0, 1.0,
+                          queries.default_min_confidence(), 0.05)
 
     if st.button("Run cascade", type="primary"):
         affected = queries.cascade(chosen.id, depth, threshold)

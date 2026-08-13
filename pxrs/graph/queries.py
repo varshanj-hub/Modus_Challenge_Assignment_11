@@ -68,13 +68,32 @@ CASCADE_RELATIONS = [
 ]
 
 
+def default_min_confidence() -> float:
+    """The cascade confidence floor, from config/scoring.yml.
+
+    Aliased there to alignment.reject_threshold rather than a second
+    literal: an edge the aligner considered good enough to keep must never
+    be invisible to a traversal reading the same graph. A hardcoded 0.5 here
+    (independently duplicated in api/routes.py and the Streamlit slider)
+    previously drifted from the aligner's actual 0.32, silently excluding
+    legitimate low-but-accepted-confidence edges from every cascade and
+    giving the activities behind them a false zero severity score. See
+    VERIFICATION_REPORT.md.
+    """
+    from pxrs.scoring.config import get_scoring_config
+
+    return float(get_scoring_config()["cascade"]["min_confidence"])
+
+
 def cascade(activity_id: int, max_depth: int = 4,
-            min_confidence: float = 0.5) -> list[dict]:
+            min_confidence: float | None = None) -> list[dict]:
     """Everything downstream of automating this activity, with the path.
 
     Returns one row per affected node at its shallowest depth, so a node
     reachable by several routes is reported once at its strongest connection.
     """
+    if min_confidence is None:
+        min_confidence = default_min_confidence()
     with cursor() as cur:
         cur.execute(
             CASCADE_SQL,

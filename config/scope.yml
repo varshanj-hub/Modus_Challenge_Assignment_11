@@ -5,8 +5,6 @@ pcf:
   source: APQC Process Classification Framework - Cross Industry
   categories:
     - "8"    # Manage Information Technology
-    - "9"    # Manage Financial Resources (support)
-    - "13"   # Develop and Manage Business Capabilities
   max_depth: 4
 
 onet:
@@ -42,3 +40,9 @@ resolution:
   confidence_threshold: 0.62
   embedding_model: sentence-transformers/all-MiniLM-L6-v2
   top_k_candidates: 8
+  # Similarity above which a submitted entity is treated as the same
+  # real-world thing as an existing node, not a link-confidence floor.
+  # Was two independent 0.92 literals in pxrs/pipeline/stages.py
+  # (_resolve_stage and _resolve_child) - same drift risk as the cascade
+  # min_confidence bug, caught by the same grep. See VERIFICATION_REPORT.md.
+  merge_threshold: 0.92

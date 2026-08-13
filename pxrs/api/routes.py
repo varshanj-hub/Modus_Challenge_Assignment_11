@@ -64,7 +64,8 @@ def skill_roles(skill_id: int):
 
 
 @router.get("/cascade/{activity_id}")
-def cascade(activity_id: int, max_depth: int = 4, min_confidence: float = 0.5):
+def cascade(activity_id: int, max_depth: int = 4,
+           min_confidence: float | None = None):
     return queries.cascade(activity_id, max_depth, min_confidence)
 
 
