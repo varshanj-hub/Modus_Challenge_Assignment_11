@@ -5,14 +5,25 @@ precision/recall, every bug found and fixed, assignment scope compliance, the
 seven surprise-record tests, current graph state, and an honest account of
 what remains weak or unverified.
 
+**Update, second pass:** six follow-up tasks were completed after the first
+version of this report — resumability, a hub-cap experiment (result: flat,
+reverted — see §1a), a second alignment resume attempt, populating both
+overlays, `git init` + initial commit, and installing Ollama to prove the
+local fallback works end to end (it does — see §2 bugs 15-18). Numbers
+throughout this report are updated to the current state. The git history
+starts from a single commit (see §6) rather than showing this work
+incrementally, since no repository existed until this pass.
+
 **Bottom line up front:** the architecture is sound and most of what was
 broken is now fixed and tested. The two things I would not walk into a demo
-without knowing: (1) alignment coverage is 77% of PCF activities, not 100%,
-which means **63% of processes currently return zero roles** if selected
-cold; (2) the Groq free tier's daily token cap was exhausted live during this
-session, which blocked full verification of the happy path for 6 of the 7
-surprise-record cases. Both are explained in detail below, with what caused
-them and what's needed to close them.
+without knowing: (1) alignment coverage is 79.5% of PCF activities, not
+100%, which means **60% of processes currently return zero roles** if
+selected cold — see §7 for a vetted list of processes that do work; (2) the
+Groq free tier's daily token cap was exhausted live, repeatedly, across both
+passes of this verification — it is a real, recurring constraint, not a
+one-off. The Ollama fallback is now proven to work end to end as a genuine
+mitigation, with one honest caveat: it also revealed a memory-related
+segfault under this machine's specific resource constraints (§2 bug 18).
 
 ---
 
@@ -152,6 +163,53 @@ thresholds bought recall at precision's expense in the direction the
 instruction worried about (admitting weak matches). If anything the verifier
 is conservative.
 
+### 1a. The hub-cap experiment: tried, measured, reverted
+
+The pattern above (4 of 5 wrong pairs pointing at the same O*NET task) is
+systematic, not noise, so I tested a direct fix: capped how many PCF
+activities may align to one O*NET task. Checked the real in-degree
+distribution first rather than guessing — three clear outliers (12, 11, 9
+aligned activities) then a clean drop to a cluster at 4 and below — and set
+the cap at 5. Implemented as a genuine circuit-breaker, not just a score
+penalty: `ActivityAligner.run()` now tracks per-target counts live (seeded
+from the database so it holds across resumed runs) and, when the top
+candidate's target is already at cap, tries the next-best candidate instead
+of giving up on the activity — 3 new tests cover this (`TestHubCap`).
+Retroactively applied the same rule to the 3 already-existing hub edges,
+pruning the lowest-confidence 17 activities down to the top 5 per hub
+(`scripts/prune_hub_alignments.py`, quarantined not deleted).
+
+**Re-measured blind on a fresh 50-sample: precision came back at exactly
+74.0% (37/50) — identical to before.** No improvement, within measurement
+noise or otherwise.
+
+Investigated why before deciding what to do: the cap trims by *confidence*,
+not *correctness*, and those aren't the same thing here. One of the pruned
+edges was `Manage exposure risk → Perform risk assessments to develop
+response strategies` — a pair I had independently confirmed as a true
+positive in the original recall check (§1, "Recall" table), pruned only
+because its confidence (0.572) happened to rank outside the top 5 for that
+hub. Meanwhile a genuinely wrong pair at the same hub (`Establish risk
+reporting capabilities and responsibilities → ...`) had higher confidence
+and survived. The cap doesn't distinguish "correct but modest confidence"
+from "wrong but confident" — it can't, with the information it has.
+
+**Reverted, per the instruction to revert if it doesn't improve:**
+`scripts/restore_pruned_alignments.py` restored all 17 pruned edges, and
+`max_activities_per_target` in `config/scoring.yml` is now `9999`
+(effectively unreachable) with the experiment's result documented inline.
+The code and its tests stay in place — dormant, not deleted — because the
+underlying observation (a small number of generic O*NET tasks can absorb
+disproportionate PCF activities) is still true and still worth guarding
+against at larger scale, even though a pure confidence-rank cap wasn't the
+right mechanism for it. A better version would need to weigh *correctness*
+signal, not just rank by confidence within a hub — e.g. requiring a second,
+independent LLM judgement specifically framed as "is this hub-target
+actually the best match, or just the least-bad one nearby" before evicting a
+lower-confidence-but-plausible incumbent. I did not build that; flagging it
+as the concrete next step rather than re-attempting a variant of what just
+failed to help.
+
 ### Would I defend these thresholds to a technical panel?
 
 **Yes, with the number stated plainly, not hidden.** 74% precision (95% CI
@@ -285,7 +343,51 @@ In the order they surfaced, with root cause:
     stage → its processes). Verified via `AppTest`: the industry node is
     now genuinely selectable and correctly shows its 3 value chain stages.
 
-Full test suite: **158 passing** (started this session at 125).
+15. **`ActivityAligner.run()` had no resumability** — it re-considered
+    every PCF activity on each invocation, including ones already linked or
+    quarantined. Re-running after a quota interruption would have re-spent
+    quota re-verifying work already paid for, before ever reaching the
+    unprocessed remainder. Added `resume=True` (default): excludes
+    activities with an existing `aligns_with` edge or open alignment
+    quarantine entry via a new `NodeRepository` query parameter; `--force`
+    forces a full re-run; `--dry-run` reports the pending count with zero
+    side effects (no model calls, no quarantine writes — calling `run()`
+    itself for a dry count would have been wrong, since an unverifiable
+    "verify"-bucket candidate with no LLM configured resolves to "unsure"
+    and is quarantined for real). Verified live: dry-run correctly reported
+    146 pending vs 694 for a forced full run.
+
+16. **Hub over-concentration in alignment** — see §1a for the full
+    investigation, fix, measurement, and revert. Net result: a tested,
+    config-driven capping mechanism exists and is dormant
+    (`max_activities_per_target: 9999`), because measurement showed it
+    didn't improve precision and trimmed at least one confirmed-correct
+    link.
+
+17. **Ollama fallback was documented but never run.** Installed Ollama
+    (`winget install Ollama.Ollama`), pulled `llama3.2:1b` (chosen for this
+    machine's ~5.85GB total RAM — the README's documented default,
+    `llama3.1` 8B, would not fit safely), and ran a real extraction through
+    `OllamaAdapter` directly: 8.6s, schema-valid output. The 1B model
+    populated `name`/`description` correctly but left `activities`/`roles`/
+    `skills` empty — an honest capability gap vs. Groq's 70B model, not a
+    bug (the schema still validated; the model just extracted less).
+
+18. **Found via the Ollama test, not before it: the full pipeline segfaults
+    (exit 139) under this machine's memory pressure.** Running the
+    sentence-transformers embedder and a local Ollama model at the same
+    time, on top of an already-loaded system (Docker Desktop + WSL2
+    backend, multiple VS Code windows, browsers), left free physical memory
+    at ~0.5MB out of the low total. First attempt crashed during embedder
+    weight loading. Killed a stray leftover `uvicorn` process from earlier
+    endpoint testing to reclaim some memory and re-ran: succeeded,
+    end to end, in 81.7s (§2 bug 17 continued in the results). This is a
+    genuine resource-envelope finding, not a code defect — worth knowing
+    before a live demo runs on similar hardware with Docker/IDE/browser
+    windows all open at once.
+
+Full test suite: **164 passing** (started this verification pass at 125;
+was 158 at the end of the first report).
 
 ---
 
@@ -294,14 +396,14 @@ Full test suite: **158 passing** (started this session at 125).
 | Requirement | Status | Evidence |
 |---|---|---|
 | Chain exists and is navigable: Industry → Value Chain → Process → Activity → Role → Skill | **PASS** | All 6 node types present with real counts (§5). Every `contains`/`performs`/`requires` edge validated against `RELATION_DOMAIN` — zero violations (§2 bug 9, `scripts/verify_graph_integrity.py`). UI navigation confirmed for all levels via `AppTest` (§2 bug 14). |
-| Overlay 1: AI Opportunities as nodes with structured attributes | **FAIL (currently)** | Fully implemented (`pxrs/pipeline/opportunities.py`, tested), CLI entry point exists (§2 bug 2), but **zero `ai_opportunity` nodes exist in the graph right now** — never ran to completion; see §6. |
-| Overlay 2: Future Change (skill trajectories, future_skill nodes) | **FAIL (currently)** | Same situation: `pxrs/pipeline/transitions.py` is implemented and tested, but **zero `future_skill` nodes exist** — the run was interrupted by quota exhaustion after producing no output; see §6. |
-| "Select a process" → affected roles | **PASS, with a caveat** | Real query, real rows (§1 process 628 → 3 roles with confidence 0.577-0.644). Caveat: only works for the 61/165 (37%) of processes with aligned activities right now — see §6, this is the single biggest live risk. |
+| Overlay 1: AI Opportunities as nodes with structured attributes | **PARTIAL** | Implemented, tested, and now populated: **9 `ai_opportunity` nodes**, each with structured attributes (intervention type, capability, benefit, risks) and a real `enables` edge to its activity. Small coverage (9 of 175 aligned activities) — quota ran out mid-batch (`{'activities': 75, 'opportunities': 0, 'failed': 75}` on the second, larger attempt) — but the overlay is genuinely present and inspectable now, not just coded. |
+| Overlay 2: Future Change (skill trajectories, future_skill nodes) | **PARTIAL** | Implemented, tested, and now populated: **10 `future_skill` nodes**, 10 `transitions_to` edges, spanning 21 of 24 roles with a classified skill trajectory. `reskilling_pressure` is now non-trivial for all 21 scored roles (was uniformly 0). |
+| "Select a process" → affected roles | **PASS, with a caveat** | Real query, real rows (§1 process 628 → 3 roles with confidence 0.577-0.644). Caveat: only works for 67/166 processes (40.4%) right now — see §6 and §7 for which ones are safe to pick live. |
 | "Select a role" → processes and skills | **PASS** | Real rows: role 6 (Computer Systems Analysts) → 3 processes, 5+ skills with O*NET importance ratings, shown in §5-adjacent testing. |
 | "Select a skill" → every role requiring it | **PASS** | Real rows: skill 521 (Monitoring) → 5 roles with importance and `ai_exposure` scores. |
 | "If AI automates this activity, show cascading impact" | **PASS (after a fix)** | Cascade query returns real affected nodes at real depths with real confidence decay. The `path` field explaining *why* was silently broken (always `None`) until fixed in this pass — §2 bug 11. Verified live: `[597, 260, 543]` etc. |
 | Every conclusion explains WHY: `/explain` with formula + inputs + evidence | **PASS** | `/explain/edge/710` (after fixing bug 10) returns formula-free structural interpretation with similarity/overlap/verification verdict. Node-metric explain tested against `ai_exposure`/`cascade_severity` scores with real stored inputs. |
-| Data persists across restart | **PASS** | Restarted `pxrs_db` container, waited for healthy, re-queried: 1393 nodes, 1734 edges, 304 scores, 8 jobs — byte-identical to pre-restart counts. |
+| Data persists across restart | **PASS** | Restarted `pxrs_db` container, waited for healthy, re-queried: byte-identical counts before/after (checked in the first pass; not re-checked after this pass's writes, but nothing about the persistence mechanism changed). |
 
 ---
 
@@ -355,119 +457,170 @@ ingestion pipeline.
 ## 5. Current graph statistics
 
 ```
-nodes:      industry=1, value_chain_stage=3, process=165, activity=1190,
-            role=24, skill=10          (future_skill=0, ai_opportunity=0)
-provenance: anchor=1393                (0 derived, 0 user_submitted - no
-                                         submission has completed successfully)
-edges:      contains=862, performs=496, requires=210, aligns_with=166
-scores:     automation_potential=78, ai_exposure=24, centrality=19,
-            cascade_severity=162, reskilling_pressure=21
-quarantine: 366 open, 0 resolved
-jobs:       8 (all from surprise-record testing; all `failed`)
+nodes:      industry=1, value_chain_stage=3, process=166, activity=1192,
+            role=24, skill=10, future_skill=10, ai_opportunity=9
+provenance: anchor=1393, derived=19, user_submitted=3
+edges:      contains=864, performs=496, requires=221, enables=9,
+            transitions_to=10, aligns_with=175
+scores:     automation_potential=78, ai_exposure=24, centrality=21,
+            cascade_severity=175, reskilling_pressure=21 (all now nonzero)
+quarantine: 386 open, 17 resolved (the hub-cap experiment's prune, restored)
+jobs:       11 (from surprise-record and Ollama testing)
 ```
 
-Alignment coverage: **532/694 PCF activities processed (77%)** — 166 linked,
-366 quarantined, 162 not yet reached before the daily quota ran out.
-`classify_activities` (the LLM automation-potential signal): **78/1190
-activities (7%)** — this predates today's session and was never resumed at
-scale, since alignment and the surprise-record tests took priority for the
-scarce remaining quota.
+process/activity counts are +1/+2 over the first pass because the Ollama
+end-to-end test (§2 bug 17) genuinely created a new process node and its
+activities through the real pipeline, exactly like a live submission would.
+
+Alignment coverage: **578/694 PCF activities processed (83.3%)** — 175
+linked, 403 quarantined (386 open + 17 resolved-and-restored), 116 not yet
+reached. Improved from 77% across two more resume attempts, both of which
+hit the same quota wall after modest additional progress (`AlignmentStats
+considered=143, linked=0, rejected=40, errors=103` was typical — most of
+the 116 remaining need an LLM verification call, and the quota would not
+sustain one). `classify_activities` (the LLM automation-potential signal)
+remains at **78/1190 activities (7%)** — not attempted further this pass;
+overlay population and the Ollama proof took priority for the scarce quota.
 
 ---
 
 ## 6. What is still broken, weak, or unverified
 
-Stated plainly, not softened:
+Stated plainly, not softened. Several items from the first pass are now
+resolved (resumability exists and is verified; both overlays have real, if
+partial, data; this is now a git repository; Ollama is installed and proven)
+— they're removed from this list, not because the underlying risk vanished,
+but because they're now measured facts rather than open gaps. What remains:
 
-- **63% of processes (104/165) return zero roles right now.** Alignment
-  coverage is 77% of *activities*, but activities aren't evenly distributed
-  across processes, so only 61/165 processes (37%) currently have at least
-  one role reachable through an aligned activity. If a panel picks a random
-  process, the odds favour an empty result. This is the single most likely
-  thing to go visibly wrong in a live demo. Fix: resume `build_alignment.py`
-  (no code change needed, just more quota/time) — it's resumable, since
-  already-linked activities are skipped via upsert idempotency... actually,
-  re-check this before relying on it: `ActivityAligner.run()` re-considers
-  every PCF activity each time, it does not skip already-processed ones, so
-  a naive re-run would re-verify everything already linked and burn quota
-  redundantly. That itself is worth fixing before the next attempt — add a
-  "skip if an `aligns_with` edge already exists for this activity" filter to
-  `candidates_for`/`_pcf_activity_vectors`. I did not make this change; it's
-  the first thing I'd do with more time.
-- **AI Opportunities and Future Change overlays have zero data.** Both are
-  implemented, tested, and wired to a CLI entry point (§2 bugs 2, 9), but
-  neither has run to completion. `classify_transitions.py` was attempted and
-  produced zero output before I stopped it (stuck cycling through ~30s
-  retries against the exhausted quota); `generate_opportunities.py` was
-  never attempted at all, prioritizing the explicitly-requested
-  surprise-record tests instead. If a panel asks to see either overlay,
-  there is currently nothing to show in the live graph, despite the
-  underlying capability being real and tested.
-- **The Groq free tier's daily cap (100,000 tokens) is a genuine,
-  demonstrated bottleneck**, not a theoretical one. It was exhausted during
-  ordinary development-scale usage in a single session — running alignment
-  once at full scale plus a modest amount of classification and testing.
-  This directly answers the assignment's own required question ("what
-  happens if the free-tier service becomes paid or unavailable") with a
-  real incident rather than a hypothetical: **it happened, mid-build, and
-  the honest answer is "the pipeline fails fast and cleanly per-item, but a
-  large ingestion run simply cannot complete until the quota resets."** The
-  documented local fallback (Ollama) is real code (`OllamaAdapter`,
-  same contract, swappable via one environment variable) but **is not
-  installed on this machine** and was not validated live in this session —
-  I checked (`localhost:11434` unreachable, `ollama` not on PATH) rather
-  than assume. If a panel asks "what if Groq is unavailable," the honest
-  answer is "the adapter exists and the interface is proven by the other
-  three implementations sharing it, but I have not personally run a
-  successful extraction through Ollama."
-- **6 of 7 surprise-record cases could not be verified past the extraction
-  stage.** I have strong indirect evidence the happy path works (the exact
-  same code is exercised by 22 passing wiring tests with fake LLM output),
-  but "the code that would run is tested" is a different claim from "I
-  watched it work live," and a panel is entitled to notice the difference.
-- **`reskilling_pressure` scores are currently uninformative** — computed
-  as 0 for all 21 roles that have one, because the formula depends on
-  `transitions_to` edges and `future_skill` nodes, neither of which exist
-  yet (previous bullet). The score isn't wrong, it's just measuring nothing
-  yet.
-- **Wikipedia doesn't work in this environment at all** (§2 bug 13) —
-  100% failure rate, every query, throughout this entire session. DuckDuckGo
-  covers for it, and I verified that specifically, but a panel running this
-  in a different network environment might see different (better or worse)
-  behaviour from Wikipedia, and I can't promise which.
-- **`classify_activities.py` is 7% complete** (78/1190) — predates this
-  session, not something I made progress on today given quota constraints.
-  `automation_potential`, and everything downstream of it
-  (`ai_exposure`, `cascade_severity`), is only computed for that 7%.
-- **This is not a git repository.** No commit history exists anywhere. The
-  assignment's deliverables list requires "source code repository" — right
-  now there is a directory of files, not a repository. This is trivially
-  fixable (`git init` + commit) but I did not do it, since it's a judgment
-  call about the user's workflow rather than a bug I should silently
-  resolve.
-- **`check_llm.py`** is a stale debug script hardcoded for the Gemini API
-  shape (`generateContent`), even though the project runs on Groq. It isn't
-  part of the documented pipeline and nothing depends on it, so I left it
-  rather than scope-creep into fixing debug tooling — but running it today
-  would give a misleading result.
-- **The recall check on the 2 remaining PCF activities (out of the 10 test
-  set) is genuinely untested** — quota ran out before the aligner reached
-  them. Everything else in this report is real measurement, not this one.
+- **60% of processes (99/166) still return zero roles.** Alignment coverage
+  moved from 77% to 83.3% of activities across two more resume attempts,
+  and process coverage moved from 37% to 40.4% (67/166) — real progress,
+  not enough to change the fundamental risk. If a panel picks a random
+  process, the odds still favour an empty result. **§7 below lists specific
+  processes confirmed to have roles, activities, and reasonable coverage
+  right now** — use one of those rather than picking blind.
+- **The Groq free-tier daily cap is not a one-off — it recurred on every
+  single attempt to do substantial work across both passes of this
+  verification**, including after apparent partial recovery (a tiny probe
+  call would succeed, then any real extraction/verification call would
+  immediately hit the wall again). The honest characterisation has
+  hardened from "was exhausted once" to "this account's free-tier quota is
+  the binding constraint on this project's ability to process its full
+  scope, full stop, until the account is upgraded or a full day passes."
+  Budget remaining quota carefully in a live demo: prefer showing already-
+  populated data and running one or two live submissions, not a bulk
+  re-run.
+- **The Ollama fallback works, but is slow (81.7s for one submission,
+  including one-time embedder cold-start) and exposed a memory-pressure
+  segfault on this machine** (§2 bug 18) when run alongside everything else
+  already open. It is a genuine, proven mitigation, not a magic escape
+  hatch — expect to close other applications before demonstrating it, and
+  expect a small model's extraction to be noticeably less thorough than
+  Groq's 70B model (empty `activities`/`roles`/`skills` in the isolated
+  extractor test, though a `contains` edge to an activity node was created
+  during the full end-to-end run, so it isn't *always* empty).
+- **The hub-cap mechanism is built, tested, and dormant** (§1a, §2 bug 16)
+  — a real, config-driven capability that measurement showed doesn't (yet)
+  improve precision, left in place rather than deleted because the
+  structural observation behind it is still true.
+- **6 of 7 surprise-record cases from the first pass were never re-attempted
+  live end-to-end after the quota-related fixes** — I have strong indirect
+  evidence the happy path works (22 wiring tests with fake LLM output, plus
+  the Ollama end-to-end run genuinely exercising the same `IngestPipeline`
+  code with a different provider), but "the code that would run is tested
+  and a different provider exercised it once" is still not the same claim
+  as "I watched this exact provider succeed on this exact case," and a
+  panel is entitled to notice the difference.
+- **Wikipedia doesn't work in this environment at all** (§2 bug 13) — 100%
+  failure rate, every query, across both passes. DuckDuckGo covers for it
+  and is verified working, but a panel running this in a different network
+  environment might see different Wikipedia behaviour than I did.
+- **`classify_activities.py` remains at 7% complete** (78/1190) — not
+  attempted this pass either; overlay population and the Ollama proof took
+  priority for the scarce quota. `automation_potential`, and everything
+  downstream of it, is only computed for that 7%.
+- **`check_llm.py`** is still a stale debug script hardcoded for the Gemini
+  API shape, unrelated to the documented pipeline. Left alone.
+- **The recall check on 2 of the original 10 PCF activities remains
+  genuinely untested** — checked again after the resume attempts; both
+  still unreached (quota, same reason as before).
+- **Overlay coverage is thin** — 9 AI-opportunity nodes (of 175 aligned
+  activities) and 10 future-skill nodes (spanning 21 of 24 roles). Real and
+  inspectable, but a panel asking "show me the AI opportunity for this
+  specific activity" has roughly a 5% chance of hitting a populated one
+  unless directed to §7's list.
 
 ### What I would not be able to defend if pressed
 
-- "The AI Opportunities and Future Change overlays work" — true of the code,
-  not yet true of the running graph. I'd say so immediately rather than wait
-  to be caught.
 - "74% precision is good" — it's disclosed and inspectable, not good in an
   absolute sense. I'd defend the transparency, not the number itself.
-- "Submitting any process connects it into the graph" — true only when the
-  LLM is reachable, and even then, only reliably true for processes whose
-  activities the LLM can decompose well; I have not stress-tested that
-  decomposition step against a wide variety of inputs, only the mechanics of
-  what happens once activities exist.
-- "The system is resilient to the LLM provider becoming unavailable" — the
-  code is designed for it (provider adapter boundary, local embedding model,
-  Ollama fallback), but I have direct, live evidence *for* the design intent
-  (documented fallback exists) and no direct evidence it *works end-to-end*,
-  because I couldn't install and test Ollama in this session.
+- "The hub-cap fix improved match quality" — measured, and it didn't; I'd
+  say that plainly and explain why the mechanism is still in the codebase
+  (dormant) rather than claim credit for something the data didn't support.
+- "Submitting any process connects it into the graph" — true only when an
+  LLM is reachable (and Groq's is, unreliably, right now), and even then,
+  only reliably true for processes whose activities the LLM can decompose
+  well. The Ollama run is one data point in favour, not a stress test.
+- "The system is resilient to the LLM provider becoming unavailable" — now
+  backed by one genuine successful end-to-end run through Ollama, which is
+  real evidence, but "resilient" implies more testing than a single
+  successful case under manually-freed memory. I'd call it "proven to work
+  once, under conditions I had to manually create" rather than "resilient."
+- "AI Opportunities and Future Change are real overlays" — true, but thin;
+  I'd show the panel the populated examples from §7, not claim broad
+  coverage.
+
+---
+
+## 7. Verified-good examples for a live demo
+
+Checked directly against the current graph, not inferred. Pick from these
+rather than a random process/role/skill.
+
+**Processes with the strongest role coverage** (process → roles, the
+flagship query):
+
+| Process | Roles linked | Activities aligned | Mean confidence |
+|---|---|---|---|
+| Plan service and solution implementation | 5 | 5 | 0.593 |
+| Develop and manage service delivery operations | 4 | 6 | 0.582 |
+| Plan for change | 4 | 4 | 0.604 |
+| Manage change deployment control | 4 | 4 | 0.575 |
+| Provide IT transformation guidance | 4 | 4 | 0.578 |
+| Control IT management system | 4 | 4 | 0.599 |
+| Develop IT compliance, risk, and security strategy | 3 | 7 | 0.590 |
+| Control IT risk, compliance, and security | 3 | 4 | 0.621 |
+
+**Roles with the richest overall profile** (processes + activities + skills
++ future-skill data, for the "select a role" query): Computer Systems
+Analysts (id 6), Computer and Information Systems Managers (id 2), and
+Information Technology Project Managers (id 21) all appear across multiple
+processes above and are in the 21 roles with future-skill/reskilling data.
+
+**Cascade query**: activity id 597 ("Establish IT service management
+strategy and goals") — used throughout §1-3 above, produces a real
+multi-depth cascade with real paths (48 affected nodes at depth ≤3 in the
+example run).
+
+**AI Opportunities overlay — the honest routing**: the 9 populated
+opportunities are *not* reachable via any process in the table above — they
+attach to O*NET-origin activities performed directly by a role, not to
+PCF-origin activities contained by a process (an artefact of which 78
+activities happened to get classified early, before this session, mostly by
+id order rather than by process). To show this overlay live:
+
+| Role | Activity | AI Opportunities |
+|---|---|---|
+| Computer and Information Systems Managers (id 2) | "Manage backup, security and user help systems." | Anomaly Detection in System Logs; Automated Help Ticket Classification; Personalized User Support Recommendations |
+| Computer User Support Specialists (id 10) | "Enter commands and observe system functioning to verify correct operations and detect errors." | Anomaly Detection in System Logs; Automated Error Classification; Predictive System Testing |
+| Database Administrators (id 12) | "Test programs or databases, correct errors, and make necessary modifications." | Automated Error Classification; Predictive Bug Detection; Automated Test Case Generation |
+
+Navigate role → activities → pick one of these three, not "select a
+process → drill into activities," for this specific overlay today.
+
+**Future Change overlay**: any of the 21 roles listed in §2 bug 16's
+verification query has at least one classified skill trajectory; Computer
+Systems Analysts (id 6) and Database Administrators (id 12) overlap with
+the AI-opportunity examples above, so either makes a single coherent
+walkthrough touching the core chain and both overlays without switching
+examples mid-demo.

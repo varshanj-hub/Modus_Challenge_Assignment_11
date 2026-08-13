@@ -47,16 +47,24 @@ alignment:
   accept_threshold: 1.01
   reject_threshold: 0.32
   top_k: 8
-  # A second-round blind precision check (74%) found the dominant error
+  # Built and tested (pxrs/pipeline/aligner.py, TestHubCap in
+  # tests/test_aligner.py) after a blind sample found the dominant error
   # pattern: 4 of 5 wrong pairs pointed at the same O*NET task ("Perform
   # risk assessments to develop response strategies") - a generic sentence
-  # over-attracting several distinct PCF governance activities, and the LLM
-  # verifier accepted the wrong ones too, so this isn't fixable by trusting
-  # the model more. The real in-degree distribution has three clear
-  # outliers (12, 11, 9 aligned activities) then a clean drop to a cluster
-  # at 4 and below - 5 permits genuine one-to-many matches while cutting
-  # off the pathological ones. See VERIFICATION_REPORT.md.
-  max_activities_per_target: 5
+  # over-attracting several distinct PCF governance activities. Applied a
+  # cap of 5 (real in-degree distribution: three outliers at 12/11/9, then a
+  # clean drop to a cluster at 4 and below) and retroactively pruned the
+  # existing over-cap edges by confidence, then re-measured blind on a
+  # fresh sample: precision was EXACTLY FLAT, 74.0% before and after. Root
+  # cause: the cap trims by confidence, not correctness, and confidence and
+  # correctness aren't the same thing here (measured non-monotonic
+  # elsewhere in this file's history) - it removed at least one confirmed
+  # true positive ("Manage exposure risk") while a wrong match at the same
+  # hub survived on marginally higher confidence. Reverted: pruned edges
+  # restored (scripts/restore_pruned_alignments.py), cap set unreachable
+  # below so the mechanism stays available and tested but does not act on
+  # real data without further evidence it helps. See VERIFICATION_REPORT.md.
+  max_activities_per_target: 9999
 
 defaults:
   task_importance: 1.0
