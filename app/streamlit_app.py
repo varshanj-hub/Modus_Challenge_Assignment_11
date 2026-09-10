@@ -7,12 +7,27 @@ service exposes the same capabilities for programmatic access.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# On Streamlit Community Cloud, config lives in st.secrets rather than a
+# .env file. Bridge it into os.environ before any pxrs module reads it,
+# since pxrs.config.get_settings() is the single os.environ read point.
+# Local Docker Compose runs have no secrets.toml, so st.secrets is empty
+# and this is a no-op — .env keeps working unchanged.
+try:
+    _secrets = st.secrets
+except Exception:
+    _secrets = {}
+for _key in ("DATABASE_URL", "LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY",
+             "EMBEDDING_MODEL", "RESOLUTION_THRESHOLD"):
+    if _key not in os.environ and _key in _secrets:
+        os.environ[_key] = str(_secrets[_key])
 
 from pxrs.core.models import NodeType  # noqa: E402
 from pxrs.db.repositories import (  # noqa: E402
